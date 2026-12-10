@@ -1,0 +1,2 @@
+-- Initial schema is maintained in ../schema.sql for direct D1 execution.
+-- This marker keeps the migrations directory visible in source control.

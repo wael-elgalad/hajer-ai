@@ -1,0 +1,12 @@
+# Copy to .dev.vars for local development. Never commit real values.
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=replace-with-a-long-random-password
+SESSION_SECRET=replace-with-32-plus-random-characters
+META_VERIFY_TOKEN=replace-with-a-random-verification-token
+META_APP_SECRET=
+META_PAGE_ACCESS_TOKEN=
+META_PAGE_ID=
+META_WHATSAPP_TOKEN=
+META_PHONE_NUMBER_ID=
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.0-flash
