@@ -1,5 +1,5 @@
 import type { Env, Channel } from './types';
-import { createReply } from './ai';
+import { createReply, testGemini } from './ai';
 import { createSession, verifyMetaSignature, verifySession } from './security';
 import { sendMetaMessage } from './meta';
 
