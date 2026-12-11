@@ -117,6 +117,26 @@ async function handleApi(request:Request, env:Env):Promise<Response> {
   const cookie=request.headers.get('cookie')||'';
   const token=cookie.split(';').map(x=>x.trim()).find(x=>x.startsWith('hajer_session='))?.split('=')[1]||null;
   if (!env.SESSION_SECRET || !await verifySession(token,env.SESSION_SECRET)) return json({error:'غير مصرح. سجل الدخول أولاً.'},401);
+    if (path==='/api/ai/test' && request.method==='POST') {
+    const body = await request.json() as {question?:string};
+    const question = body.question?.trim() || 'ما الخدمات التي تقدمها مكتبة هاجر؟';
+
+    if (question.length > 500) {
+      return json({error:'سؤال الاختبار طويل جداً.'},400);
+    }
+
+    try {
+      return json({
+        ok:true,
+        ...await testGemini(env,question)
+      });
+    } catch (error:any) {
+      console.error('Gemini test failed:',error);
+      return json({
+        error:error?.message || 'تعذر اختبار Gemini.'
+      },502);
+    }
+  }
   if (path==='/api/overview' && request.method==='GET') {
     const [products,customers,orders,conversations,messages]=await Promise.all([
       env.DB.prepare('SELECT COUNT(*) n FROM products WHERE is_active=1').first<any>(),env.DB.prepare('SELECT COUNT(*) n FROM customers').first<any>(),env.DB.prepare("SELECT COUNT(*) n FROM orders WHERE status IN ('new','confirmed','processing')").first<any>(),env.DB.prepare("SELECT COUNT(*) n FROM conversations WHERE status='open'").first<any>(),env.DB.prepare("SELECT COUNT(*) n FROM messages WHERE direction='inbound' AND date(created_at)=date('now')").first<any>()
