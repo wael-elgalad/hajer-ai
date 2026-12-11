@@ -28,3 +28,4 @@ max_retries = 3
 [vars]
 APP_NAME = "HAJER AI"
 META_GRAPH_VERSION = "v23.0"
+GEMINI_MODEL = "gemini-3.8-flash"
