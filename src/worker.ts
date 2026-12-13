@@ -481,16 +481,20 @@ async function handleApi(
       }
 
       const apps = Array.isArray(result.data)
-        ? result.data
-        : [];
+  ? result.data
+  : [];
 
-      const appId = '1752141166586135';
+const appId = '1752141166586135';
 
+const subscribed = apps.some((app: any) => {
+  const linkedApp =
+    app.whatsapp_business_api_data || app;
+
+  return String(linkedApp.id) === appId;
+});
       return json({
         ok: true,
-        subscribed: apps.some(
-          (app: any) => String(app.id) === appId
-        ),
+       subscribed,
         appId,
         apps: apps.map((app: any) => ({
           id: app.id,
