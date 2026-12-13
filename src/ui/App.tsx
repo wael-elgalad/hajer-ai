@@ -169,6 +169,38 @@ export default function App() {
   }
 
   // إرسال رد يدوي للعميل
+    async function toggleConversationBot() {
+    if (!selectedConversation) return;
+
+    const enabled = selectedConversation.bot_enabled === 0;
+
+    setBotControlBusy(true);
+    setError('');
+
+    try {
+      const result = await api(
+        `/api/conversations/${encodeURIComponent(selectedConversation.id)}/bot`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ enabled })
+        }
+      );
+
+      setSelectedConversation(prev =>
+        prev ? { ...prev, bot_enabled: result.bot_enabled } : prev
+      );
+
+      await load();
+
+      setSelectedConversation(prev =>
+        prev ? { ...prev, bot_enabled: result.bot_enabled } : prev
+      );
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBotControlBusy(false);
+    }
+  }
   async function sendReply(e: React.FormEvent) {
     e.preventDefault();
 
