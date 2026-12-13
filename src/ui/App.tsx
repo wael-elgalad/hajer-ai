@@ -917,8 +917,7 @@ export default function App() {
 
               {metaSyncMessage && (
                 <p className="connected">{metaSyncMessage}</p>
-              )}              )}
-
+              )}
               {metaSyncError && (
                 <p className="disconnected">{metaSyncError}</p>
               )}
