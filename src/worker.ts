@@ -231,7 +231,7 @@ async function processEvent(
     'SELECT id, display_name FROM customers WHERE external_user_id=? AND channel_type=? LIMIT 1'
   )
     .bind(event.senderId, event.channel)
-    .first<{ id: string }>();
+    .first<{ id: string; display_name: string | null }>();
 
   if (!customer) {
     const customerId = id();
@@ -251,7 +251,7 @@ async function processEvent(
       'SELECT id, display_name FROM customers WHERE external_user_id=? AND channel_type=? LIMIT 1'
     )
       .bind(event.senderId, event.channel)
-      .first<{ id: string }>();
+      .first<{ id: string; display_name: string | null }>();
 
     if (!customer) {
       throw new Error('Unable to create customer');
