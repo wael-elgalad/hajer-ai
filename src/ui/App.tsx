@@ -26,6 +26,7 @@ type Conversation = {
   last_message?: string;
   status: string;
   last_message_at?: string;
+  bot_enabled: number;
 };
 
 type Message = {
