@@ -906,8 +906,14 @@ export default function App() {
                 {metaSyncBusy ? 'جارٍ الفحص...' : 'فحص المزامنة'}
               </button>
 
-              {metaSyncMessage && (
-                <p className="connected">{metaSyncMessage}</p>
+              <button
+                type="button"
+                className="primary"
+                onClick={activateMetaSync}
+                disabled={metaSyncBusy}
+              >
+                {metaSyncBusy ? 'جارٍ التفعيل...' : 'تفعيل المزامنة مع Meta'}
+              </button>                <p className="connected">{metaSyncMessage}</p>
               )}
 
               {metaSyncError && (
