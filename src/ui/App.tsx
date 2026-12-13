@@ -80,6 +80,9 @@ export default function App() {
   const [metaSyncBusy, setMetaSyncBusy] = useState(false);
   const [metaSyncMessage, setMetaSyncMessage] = useState('');
   const [metaSyncError, setMetaSyncError] = useState('');
+  const [facebookSyncBusy, setFacebookSyncBusy] = useState(false);
+  const [facebookSyncMessage, setFacebookSyncMessage] = useState('');
+  const [facebookSyncError, setFacebookSyncError] = useState('');
 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -360,6 +363,47 @@ export default function App() {
       setMetaSyncBusy(false);
     }
   }
+  // فحص اشتراك صفحة Facebook في استقبال التعليقات والرسائل
+  async function checkFacebookPageSync() {
+    setFacebookSyncBusy(true);
+    setFacebookSyncMessage('');
+    setFacebookSyncError('');
+    try {
+      const result = await api('/api/meta/facebook-sync-status');
+      if (result.feedEnabled) {
+        setFacebookSyncMessage('اشتراك التعليقات feed مفعّل على صفحة فيسبوك.');
+      } else if (result.subscribed) {
+        setFacebookSyncMessage('التطبيق مرتبط بالصفحة، لكن حقل feed غير مفعّل. الحقول الناقصة: ' + (result.missingFields || []).join(', '));
+      } else {
+        setFacebookSyncMessage('تطبيق HAJER AI غير مشترك في أحداث صفحة فيسبوك حتى الآن.');
+      }
+    } catch (e: any) {
+      setFacebookSyncError(e.message || 'تعذر فحص اشتراك صفحة فيسبوك');
+    } finally {
+      setFacebookSyncBusy(false);
+    }
+  }
+
+  async function activateFacebookPageSync() {
+    setFacebookSyncBusy(true);
+    setFacebookSyncMessage('');
+    setFacebookSyncError('');
+    try {
+      const result = await api('/api/meta/facebook-sync', { method: 'POST' });
+      setFacebookSyncMessage(result.message || 'تم إرسال طلب التفعيل إلى Meta.');
+      const status = await api('/api/meta/facebook-sync-status');
+      if (status.feedEnabled) {
+        setFacebookSyncMessage('تم تفعيل اشتراك feed على صفحة فيسبوك بنجاح.');
+      } else {
+        setFacebookSyncMessage('تم إرسال طلب الاشتراك، لكن feed لم يظهر ضمن الحقول المفعّلة بعد.');
+      }
+    } catch (e: any) {
+      setFacebookSyncError(e.message || 'تعذر تفعيل اشتراك صفحة فيسبوك');
+    } finally {
+      setFacebookSyncBusy(false);
+    }
+  }
+
   async function logout() {
     await api('/api/auth/logout', { method: 'POST' });
     setLogged(false);
@@ -933,6 +977,7 @@ export default function App() {
                   <li>META_VERIFY_TOKEN</li>
                   <li>META_APP_SECRET</li>
                   <li>META_PAGE_ACCESS_TOKEN</li>
+                  <li>META_PAGE_ID</li>
                   <li>META_WHATSAPP_TOKEN</li>
                   <li>META_PHONE_NUMBER_ID</li>
                   <li>GEMINI_API_KEY</li>
@@ -975,6 +1020,38 @@ export default function App() {
               {metaSyncError && (
                 <p className="disconnected">{metaSyncError}</p>
               )}
+            </section>
+
+            <section className="panel">
+              <h3>ربط تعليقات صفحة Facebook</h3>
+              <p className="muted">
+                فعّل اشتراك التطبيق في أحداث الصفحة حتى تصل تعليقات المنشورات إلى HAJER AI.
+              </p>
+              <button
+                type="button"
+                className="primary"
+                onClick={checkFacebookPageSync}
+                disabled={facebookSyncBusy}
+              >
+                {facebookSyncBusy ? 'جارٍ الفحص...' : 'فحص اشتراك صفحة فيسبوك'}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={activateFacebookPageSync}
+                disabled={facebookSyncBusy}
+              >
+                {facebookSyncBusy ? 'جارٍ التفعيل...' : 'تفعيل استقبال التعليقات والرسائل'}
+              </button>
+              {facebookSyncMessage && (
+                <p className="connected">{facebookSyncMessage}</p>
+              )}
+              {facebookSyncError && (
+                <p className="disconnected">{facebookSyncError}</p>
+              )}
+              <p className="muted">
+                ملاحظة: يجب أيضًا تفعيل حقل feed من إعدادات Webhooks داخل تطبيق Meta نفسه.
+              </p>
             </section>
 
             <section className="panel">
