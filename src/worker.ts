@@ -307,7 +307,30 @@ async function processEvent(
     return;
   }
 
-  const reply = await createReply(env, event.text);
+    const historyResult = await env.DB.prepare(
+    `SELECT direction, body
+     FROM messages
+     WHERE conversation_id = ?
+     ORDER BY created_at DESC
+     LIMIT 10`
+  )
+    .bind(conversation.id)
+    .all<{ direction: 'inbound' | 'outbound'; body: string }>();
+
+  const history = (historyResult.results || [])
+    .reverse()
+    .slice(0, -1)
+    .map(message => ({
+      direction: message.direction,
+      body: message.body || ''
+    }));
+
+  const reply = await createReply(
+    env,
+    event.text,
+    history,
+    customer.display_name || undefined
+  );
 
   if (event.kind === 'comment' && event.recipientId) {
     await replyToComment(env, event.recipientId, reply);
