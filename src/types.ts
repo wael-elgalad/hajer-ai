@@ -7,6 +7,7 @@ export interface Env {
   META_PAGE_ACCESS_TOKEN?: string;
   META_WHATSAPP_TOKEN?: string;
   META_PHONE_NUMBER_ID?: string;
+  META_WABA_ID?: string;
   META_PAGE_ID?: string;
   META_GRAPH_VERSION?: string;
   GEMINI_API_KEY?: string;
