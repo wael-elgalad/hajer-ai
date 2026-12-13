@@ -11,6 +11,11 @@ type QueueEvent = {
   text: string;
   externalId?: string;
   recipientId?: string;
+  pageId?: string;
+  postId?: string;
+  parentCommentId?: string;
+  commenterName?: string;
+  commentCreatedAt?: string;
   raw?: unknown;
 };
 
@@ -202,6 +207,13 @@ function normalizeMetaEvents(body: any): QueueEvent[] {
             text: change.value.message,
             externalId: change.value.comment_id,
             recipientId: change.value.comment_id,
+            pageId: entry.id,
+            postId: change.value.post_id || change.value.post?.id,
+            parentCommentId: change.value.parent_id || change.value.parent_comment_id,
+            commenterName: change.value.from?.name,
+            commentCreatedAt: change.value.created_time
+              ? new Date(Number(change.value.created_time) * 1000).toISOString()
+              : undefined,
             raw: change.value
           });
         }
@@ -209,13 +221,18 @@ function normalizeMetaEvents(body: any): QueueEvent[] {
     }
   }
 
-  return out.filter(e => e.senderId && e.text);
+  return out.filter(e => e.text && (e.kind === 'comment' || e.senderId));
 }
 
 async function processEvent(
   event: QueueEvent,
   env: Env
 ): Promise<void> {
+  if (event.kind === 'comment' && event.channel === 'facebook') {
+    await processFacebookComment(event, env);
+    return;
+  }
+
   if (event.externalId) {
     const exists = await env.DB.prepare(
       'SELECT event_id FROM processed_events WHERE event_id=?'
@@ -360,6 +377,134 @@ async function processEvent(
     )
       .bind(event.externalId)
       .run();
+  }
+}
+
+
+async function processFacebookComment(
+  event: QueueEvent,
+  env: Env
+): Promise<void> {
+  const commentId = event.externalId || event.recipientId;
+  const pageId = event.pageId || env.META_PAGE_ID;
+  const postId = event.postId;
+
+  if (!commentId || !pageId || !postId) {
+    throw new Error('Facebook comment is missing comment, page, or post ID');
+  }
+
+  const processed = await env.DB.prepare(
+    'SELECT event_id FROM processed_events WHERE event_id = ?'
+  ).bind(commentId).first();
+
+  if (processed) return;
+
+  const existingComment = await env.DB.prepare(
+    'SELECT id, reply_status FROM facebook_comments WHERE comment_id = ? LIMIT 1'
+  ).bind(commentId).first<{ id: string; reply_status: string }>();
+
+  if (existingComment?.reply_status === 'replied') {
+    await env.DB.prepare(
+      'INSERT OR IGNORE INTO processed_events(event_id) VALUES(?)'
+    ).bind(commentId).run();
+    return;
+  }
+
+  let customerId: string | null = null;
+  const commenterId = event.senderId && !event.senderId.startsWith('comment-')
+    ? event.senderId
+    : null;
+
+  if (commenterId) {
+    const identity = await env.DB.prepare(
+      `SELECT customer_id FROM customer_identities
+       WHERE channel_type = 'facebook_comment'
+         AND external_account_id = ?
+         AND external_user_id = ?
+       LIMIT 1`
+    ).bind(pageId, commenterId).first<{ customer_id: string }>();
+
+    if (identity) {
+      customerId = identity.customer_id;
+    } else {
+      const customer = await env.DB.prepare(
+        `SELECT id FROM customers
+         WHERE external_user_id = ? AND channel_type = 'facebook'
+         LIMIT 1`
+      ).bind(commenterId).first<{ id: string }>();
+
+      customerId = customer?.id || id();
+
+      if (!customer) {
+        await env.DB.prepare(
+          `INSERT INTO customers(id, display_name, external_user_id, channel_type)
+           VALUES(?,?,?,'facebook')`
+        ).bind(customerId, event.commenterName || 'عميل فيسبوك', commenterId).run();
+      }
+
+      await env.DB.prepare(
+        `INSERT OR IGNORE INTO customer_identities
+         (id, customer_id, channel_type, external_account_id, external_user_id, is_verified)
+         VALUES(?,?,'facebook_comment',?,?,0)`
+      ).bind(id(), customerId, pageId, commenterId).run();
+    }
+  }
+
+  const commentRowId = existingComment?.id || id();
+
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO facebook_comments
+     (id, comment_id, page_id, post_id, parent_comment_id, customer_id,
+      commenter_id, commenter_name, message_text, payload_json,
+      comment_created_at, reply_status)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending')`
+  ).bind(
+    commentRowId,
+    commentId,
+    pageId,
+    postId,
+    event.parentCommentId || null,
+    customerId,
+    commenterId,
+    event.commenterName || null,
+    event.text,
+    JSON.stringify(event.raw || {}),
+    event.commentCreatedAt || null
+  ).run();
+
+  try {
+    const reply = await createReply(
+      env,
+      event.text,
+      [],
+      event.commenterName || undefined
+    );
+
+    await replyToComment(env, commentId, reply);
+
+    await env.DB.prepare(
+      `UPDATE facebook_comments
+       SET customer_id = ?, reply_text = ?, reply_status = 'replied',
+           replied_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+       WHERE comment_id = ?`
+    ).bind(customerId, reply, commentId).run();
+
+    await env.DB.prepare(
+      'INSERT OR IGNORE INTO processed_events(event_id) VALUES(?)'
+    ).bind(commentId).run();
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    await env.DB.prepare(
+      `UPDATE facebook_comments
+       SET reply_status = 'failed',
+           payload_json = ?,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE comment_id = ?`
+    ).bind(
+      JSON.stringify({ original: event.raw || {}, processing_error: detail.slice(0, 1000) }),
+      commentId
+    ).run();
+    throw error;
   }
 }
 
