@@ -228,7 +228,7 @@ async function processEvent(
   }
 
   let customer = await env.DB.prepare(
-    'SELECT id FROM customers WHERE external_user_id=? AND channel_type=? LIMIT 1'
+    'SELECT id, display_name FROM customers WHERE external_user_id=? AND channel_type=? LIMIT 1'
   )
     .bind(event.senderId, event.channel)
     .first<{ id: string }>();
@@ -248,7 +248,7 @@ async function processEvent(
       .run();
 
     customer = await env.DB.prepare(
-      'SELECT id FROM customers WHERE external_user_id=? AND channel_type=? LIMIT 1'
+      'SELECT id, display_name FROM customers WHERE external_user_id=? AND channel_type=? LIMIT 1'
     )
       .bind(event.senderId, event.channel)
       .first<{ id: string }>();
