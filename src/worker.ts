@@ -642,8 +642,14 @@ async function handleApi(
       }
 
       const apps = Array.isArray(result.data) ? result.data : [];
-      const appId = '1752141166586135';
-      const app = apps.find((item: any) => String(item.id) === appId);
+      if (!env.META_APP_ID) {
+        return json({
+          ok: false,
+          configured: false,
+          error: 'معرف تطبيق Meta (META_APP_ID) غير مهيأ على السيرفر'
+        }, 503);
+      }
+      const app = apps.find((item: any) => String(item.id) === env.META_APP_ID);
       const fields = Array.isArray(app?.subscribed_fields) ? app.subscribed_fields : [];
       const requiredFields = ['feed', 'messages', 'messaging_postbacks'];
       return json({
