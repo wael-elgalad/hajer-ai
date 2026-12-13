@@ -978,6 +978,7 @@ export default function App() {
                   <li>META_APP_SECRET</li>
                   <li>META_PAGE_ACCESS_TOKEN</li>
                   <li>META_PAGE_ID</li>
+                  <li>META_APP_ID</li>
                   <li>META_WHATSAPP_TOKEN</li>
                   <li>META_PHONE_NUMBER_ID</li>
                   <li>GEMINI_API_KEY</li>
