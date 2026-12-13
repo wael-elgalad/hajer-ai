@@ -743,6 +743,26 @@ export default function App() {
                   <span className="tag">{selectedConversation.status}</span>
                 </div>
 
+<div style={{ marginBottom: '12px' }}>
+  <button
+    type="button"
+    className="primary"
+    disabled={botControlBusy}
+    onClick={toggleConversationBot}
+  >
+    {botControlBusy
+      ? 'جارٍ تحديث الحالة...'
+      : selectedConversation.bot_enabled === 0
+        ? 'إعادة تفعيل البوت'
+        : 'استلام المحادثة بشريًا'}
+  </button>
+  <span style={{ marginRight: '12px' }}>
+    {selectedConversation.bot_enabled === 0
+      ? 'الرد الآلي متوقف'
+      : 'الرد الآلي يعمل'}
+  </span>
+</div>
+
                 <div className="message-list">
                   {conversationBusy ? (
                     <div className="empty">جارٍ تحميل الرسائل...</div>
