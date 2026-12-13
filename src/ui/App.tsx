@@ -307,7 +307,25 @@ export default function App() {
       setMetaSyncBusy(false);
     }
   }
+  async function activateMetaSync() {
+    setMetaSyncBusy(true);
+    setMetaSyncMessage('');
+    setMetaSyncError('');
 
+    try {
+      await api('/api/meta/sync', {
+        method: 'POST'
+      });
+
+      await checkMetaSync();
+    } catch (e: any) {
+      setMetaSyncError(
+        e.message || 'تعذر تفعيل المزامنة مع Meta'
+      );
+    } finally {
+      setMetaSyncBusy(false);
+    }
+  }
   async function logout() {
     await api('/api/auth/logout', { method: 'POST' });
     setLogged(false);
