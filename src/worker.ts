@@ -311,7 +311,7 @@ async function processEvent(
     `SELECT direction, body
      FROM messages
      WHERE conversation_id = ?
-     ORDER BY created_at DESC
+     ORDER BY created_at DESC, rowid DESC
      LIMIT 10`
   )
     .bind(conversation.id)
