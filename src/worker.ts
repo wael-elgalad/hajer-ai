@@ -445,6 +445,65 @@ async function handleApi(
       401
     );
   }
+    // فحص اشتراك HAJER AI في WhatsApp Business Account
+  if (
+    path === '/api/meta/sync-status' &&
+    request.method === 'GET'
+  ) {
+    if (!env.META_WHATSAPP_TOKEN || !env.META_WABA_ID) {
+      return json({
+        ok: false,
+        error: 'إعدادات WhatsApp أو WABA ID غير مكتملة'
+      }, 503);
+    }
+
+    try {
+      const version = env.META_GRAPH_VERSION || 'v23.0';
+
+      const response = await fetch(
+        `https://graph.facebook.com/${version}/${env.META_WABA_ID}/subscribed_apps`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${env.META_WHATSAPP_TOKEN}`
+          }
+        }
+      );
+
+      const result: any = await response.json();
+
+      if (!response.ok) {
+        return json({
+          ok: false,
+          error: result.error?.message || 'فشل فحص اشتراك Meta',
+          details: result.error || null
+        }, 502);
+      }
+
+      const apps = Array.isArray(result.data)
+        ? result.data
+        : [];
+
+      const appId = '1752141166586135';
+
+      return json({
+        ok: true,
+        subscribed: apps.some(
+          (app: any) => String(app.id) === appId
+        ),
+        appId,
+        apps: apps.map((app: any) => ({
+          id: app.id,
+          name: app.name
+        }))
+      });
+    } catch (error: any) {
+      return json({
+        ok: false,
+        error: error?.message || 'تعذر الاتصال بـ Meta'
+      }, 502);
+    }
+  }
 
   if (path === '/api/ai/test' && request.method === 'POST') {
     const body = await request.json() as { question?: string };
