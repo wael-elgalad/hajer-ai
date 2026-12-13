@@ -697,7 +697,43 @@ const subscribed = apps.some((app: any) => {
 
     return json({ ok: true });
   }
+  // التحكم في الرد الآلي للمحادثة
+  const botControlMatch = path.match(
+    /^\/api\/conversations\/([\w-]+)\/bot$/
+  );
 
+  if (botControlMatch && request.method === 'POST') {
+    const conversationId = botControlMatch[1];
+    const body = await request.json() as { enabled?: boolean };
+
+    if (typeof body.enabled !== 'boolean') {
+      return json({ error: 'حدد حالة البوت المطلوبة' }, 400);
+    }
+
+    const existing = await env.DB.prepare(
+      'SELECT id FROM conversations WHERE id = ? LIMIT 1'
+    )
+      .bind(conversationId)
+      .first<{ id: string }>();
+
+    if (!existing) {
+      return json({ error: 'المحادثة غير موجودة' }, 404);
+    }
+
+    await env.DB.prepare(
+      'UPDATE conversations SET bot_enabled = ? WHERE id = ?'
+    )
+      .bind(body.enabled ? 1 : 0, conversationId)
+      .run();
+
+    return json({
+      ok: true,
+      bot_enabled: body.enabled ? 1 : 0,
+      message: body.enabled
+        ? 'تمت إعادة تفعيل الرد الآلي'
+        : 'تم إيقاف الرد الآلي وتسليم المحادثة للموظف'
+    });
+  }
   // جلب تفاصيل محادثة ورسائلها
   const conversationMatch = path.match(
     /^\/api\/conversations\/([\w-]+)$/
