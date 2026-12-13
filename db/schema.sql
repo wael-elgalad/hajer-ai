@@ -25,6 +25,43 @@ CREATE TABLE IF NOT EXISTS customers (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS customer_identities (
+  id TEXT PRIMARY KEY,
+  customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  channel_type TEXT NOT NULL,
+  external_account_id TEXT NOT NULL DEFAULT '',
+  external_user_id TEXT NOT NULL,
+  is_verified INTEGER NOT NULL DEFAULT 0,
+  verified_at TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(channel_type, external_account_id, external_user_id)
+);
+CREATE TABLE IF NOT EXISTS facebook_comments (
+  id TEXT PRIMARY KEY,
+  comment_id TEXT NOT NULL UNIQUE,
+  page_id TEXT NOT NULL,
+  post_id TEXT NOT NULL,
+  parent_comment_id TEXT,
+  customer_id TEXT REFERENCES customers(id) ON DELETE SET NULL,
+  commenter_id TEXT,
+  commenter_name TEXT,
+  message_text TEXT NOT NULL,
+  reply_text TEXT,
+  reply_status TEXT NOT NULL DEFAULT 'pending',
+  payload_json TEXT,
+  comment_created_at TEXT,
+  replied_at TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_customer_identities_customer
+  ON customer_identities(customer_id);
+CREATE INDEX IF NOT EXISTS idx_facebook_comments_page_created
+  ON facebook_comments(page_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_facebook_comments_status_created
+  ON facebook_comments(reply_status, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS conversations (
   id TEXT PRIMARY KEY,
   customer_id TEXT NOT NULL REFERENCES customers(id),

@@ -4,6 +4,7 @@ export interface Env {
   EVENTS_QUEUE: Queue;
   META_VERIFY_TOKEN?: string;
   META_APP_SECRET?: string;
+  META_APP_ID?: string;
   META_PAGE_ACCESS_TOKEN?: string;
   META_WHATSAPP_TOKEN?: string;
   META_PHONE_NUMBER_ID?: string;
