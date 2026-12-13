@@ -115,6 +115,7 @@ export default function App() {
 
   const [replyText, setReplyText] = useState('');
   const [replyBusy, setReplyBusy] = useState(false);
+  const [botControlBusy, setBotControlBusy] = useState(false);
   const [conversationBusy, setConversationBusy] = useState(false);
 
   async function load() {
