@@ -612,6 +612,108 @@ async function handleApi(
       401
     );
   }
+  // فحص اشتراك تطبيق HAJER AI في صفحة Facebook لاستقبال التعليقات والرسائل
+  if (
+    path === '/api/meta/facebook-sync-status' &&
+    request.method === 'GET'
+  ) {
+    if (!env.META_PAGE_ACCESS_TOKEN || !env.META_PAGE_ID) {
+      return json({
+        ok: false,
+        configured: false,
+        error: 'معرف صفحة فيسبوك أو رمز وصول الصفحة غير مهيأ على السيرفر'
+      }, 503);
+    }
+
+    try {
+      const version = env.META_GRAPH_VERSION || 'v23.0';
+      const response = await fetch(
+        `https://graph.facebook.com/${version}/${env.META_PAGE_ID}/subscribed_apps?fields=id,name,subscribed_fields`,
+        { headers: { Authorization: `Bearer ${env.META_PAGE_ACCESS_TOKEN}` } }
+      );
+      const result: any = await response.json();
+      if (!response.ok) {
+        return json({
+          ok: false,
+          configured: true,
+          error: result.error?.message || 'فشل فحص اشتراك صفحة فيسبوك',
+          details: result.error || null
+        }, 502);
+      }
+
+      const apps = Array.isArray(result.data) ? result.data : [];
+      const appId = '1752141166586135';
+      const app = apps.find((item: any) => String(item.id) === appId);
+      const fields = Array.isArray(app?.subscribed_fields) ? app.subscribed_fields : [];
+      const requiredFields = ['feed', 'messages', 'messaging_postbacks'];
+      return json({
+        ok: true,
+        configured: true,
+        subscribed: !!app,
+        requiredFields,
+        subscribedFields: fields,
+        feedEnabled: fields.includes('feed'),
+        missingFields: requiredFields.filter(field => !fields.includes(field)),
+        app: app ? { id: app.id, name: app.name } : null
+      });
+    } catch (error: any) {
+      return json({
+        ok: false,
+        configured: true,
+        error: error?.message || 'تعذر الاتصال بـ Meta'
+      }, 502);
+    }
+  }
+
+  // تفعيل اشتراك التطبيق في أحداث صفحة فيسبوك
+  if (
+    path === '/api/meta/facebook-sync' &&
+    request.method === 'POST'
+  ) {
+    if (!env.META_PAGE_ACCESS_TOKEN || !env.META_PAGE_ID) {
+      return json({
+        ok: false,
+        configured: false,
+        error: 'معرف صفحة فيسبوك أو رمز وصول الصفحة غير مهيأ على السيرفر'
+      }, 503);
+    }
+
+    try {
+      const version = env.META_GRAPH_VERSION || 'v23.0';
+      const response = await fetch(
+        `https://graph.facebook.com/${version}/${env.META_PAGE_ID}/subscribed_apps`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${env.META_PAGE_ACCESS_TOKEN}`,
+            'content-type': 'application/x-www-form-urlencoded'
+          },
+          body: new URLSearchParams({
+            subscribed_fields: 'feed,messages,messaging_postbacks'
+          })
+        }
+      );
+      const result: any = await response.json();
+      if (!response.ok || result.success === false) {
+        return json({
+          ok: false,
+          error: result.error?.message || 'فشل تفعيل اشتراك صفحة فيسبوك',
+          details: result.error || result
+        }, 502);
+      }
+      return json({
+        ok: true,
+        message: 'تم إرسال طلب اشتراك صفحة فيسبوك. افحص الحالة للتأكد من تفعيل feed.',
+        result
+      });
+    } catch (error: any) {
+      return json({
+        ok: false,
+        error: error?.message || 'تعذر الاتصال بـ Meta'
+      }, 502);
+    }
+  }
+
     // فحص اشتراك HAJER AI في WhatsApp Business Account
   if (
     path === '/api/meta/sync-status' &&
