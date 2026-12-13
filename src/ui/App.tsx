@@ -913,8 +913,11 @@ export default function App() {
                 disabled={metaSyncBusy}
               >
                 {metaSyncBusy ? 'جارٍ التفعيل...' : 'تفعيل المزامنة مع Meta'}
-              </button>                <p className="connected">{metaSyncMessage}</p>
-              )}
+</button>
+
+              {metaSyncMessage && (
+                <p className="connected">{metaSyncMessage}</p>
+              )}              )}
 
               {metaSyncError && (
                 <p className="disconnected">{metaSyncError}</p>
