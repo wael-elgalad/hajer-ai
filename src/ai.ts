@@ -62,7 +62,7 @@ export async function testGemini(env: Env, question: string): Promise<{answer:st
         contents: [{parts: [{text: prompt}]}],
         generationConfig: {
           temperature: 0.25,
-          maxOutputTokens: 220
+          maxOutputTokens: 1024
         }
       })
     }
