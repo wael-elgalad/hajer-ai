@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 
 type Product = {
@@ -74,6 +75,10 @@ export default function App() {
   const [orders, setOrders] = useState<any[]>([]);
   const [knowledge, setKnowledge] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>({});
+
+  const [metaSyncBusy, setMetaSyncBusy] = useState(false);
+  const [metaSyncMessage, setMetaSyncMessage] = useState('');
+  const [metaSyncError, setMetaSyncError] = useState('');
 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -279,6 +284,27 @@ export default function App() {
       setAiError(e.message);
     } finally {
       setAiBusy(false);
+    }
+  }
+
+  // فحص اشتراك HAJER AI في حساب WhatsApp Business
+  async function checkMetaSync() {
+    setMetaSyncBusy(true);
+    setMetaSyncMessage('');
+    setMetaSyncError('');
+
+    try {
+      const result = await api('/api/meta/sync-status');
+
+      setMetaSyncMessage(
+        result.subscribed
+          ? 'تطبيق HAJER AI مشترك بالفعل في حساب WhatsApp Business.'
+          : 'التطبيق غير مشترك في حساب WhatsApp Business حتى الآن.'
+      );
+    } catch (e: any) {
+      setMetaSyncError(e.message || 'تعذر فحص اتصال Meta');
+    } finally {
+      setMetaSyncBusy(false);
     }
   }
 
@@ -845,6 +871,30 @@ export default function App() {
                   لا تشارك هذه القيم مع أي شخص، ولا تضعها في ملفات الواجهة الأمامية.
                 </p>
               </div>
+            </section>
+
+            <section className="panel">
+              <h3>مزامنة WhatsApp مع Meta</h3>
+              <p className="muted">
+                افحص هل تطبيق HAJER AI مرتبط بحساب WhatsApp Business.
+              </p>
+
+              <button
+                type="button"
+                className="primary"
+                onClick={checkMetaSync}
+                disabled={metaSyncBusy}
+              >
+                {metaSyncBusy ? 'جارٍ الفحص...' : 'فحص المزامنة'}
+              </button>
+
+              {metaSyncMessage && (
+                <p className="connected">{metaSyncMessage}</p>
+              )}
+
+              {metaSyncError && (
+                <p className="disconnected">{metaSyncError}</p>
+              )}
             </section>
 
             <section className="panel">
