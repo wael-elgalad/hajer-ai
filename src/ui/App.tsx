@@ -66,6 +66,7 @@ async function api(path: string, options: RequestInit = {}) {
 
 export default function App() {
   const [logged, setLogged] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [tab, setTab] = useState<Tab>('overview');
@@ -145,6 +146,14 @@ export default function App() {
       setError(e.message);
     }
   }
+
+  // استعادة الجلسة الصالحة بعد تحديث الصفحة
+  useEffect(() => {
+    api('/api/overview')
+      .then(() => setLogged(true))
+      .catch(() => {})
+      .finally(() => setCheckingSession(false));
+  }, []);
 
   useEffect(() => {
     if (logged) load();
@@ -407,6 +416,14 @@ export default function App() {
   async function logout() {
     await api('/api/auth/logout', { method: 'POST' });
     setLogged(false);
+  }
+
+  if (checkingSession) {
+    return (
+      <main className="login-wrap">
+        <p className="muted">جارٍ التحميل...</p>
+      </main>
+    );
   }
 
   if (!logged) {

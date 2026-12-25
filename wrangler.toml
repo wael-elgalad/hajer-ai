@@ -24,6 +24,16 @@ queue = "hajer-ai-events"
 max_batch_size = 10
 max_batch_timeout = 5
 max_retries = 3
+retry_delay = 30
+dead_letter_queue = "hajer-ai-events-dlq"
+
+[[ratelimits]]
+name = "LOGIN_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60
 
 [vars]
 APP_NAME = "HAJER AI"

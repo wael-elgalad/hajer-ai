@@ -2,22 +2,7 @@ import type { Env, Channel } from './types';
 import { createReply, testGemini } from './ai';
 import { createSession, verifyMetaSignature, verifySession } from './security';
 import { sendMetaMessage } from './meta';
-
-type QueueEvent = {
-  id: string;
-  channel: Channel;
-  kind: 'message' | 'comment';
-  senderId: string;
-  text: string;
-  externalId?: string;
-  recipientId?: string;
-  pageId?: string;
-  postId?: string;
-  parentCommentId?: string;
-  commenterName?: string;
-  commentCreatedAt?: string;
-  raw?: unknown;
-};
+import { normalizeMetaEvents, MEDIA_REPLY, type QueueEvent } from './events';
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -129,99 +114,6 @@ async function handleWebhook(
   }
 
   return json({ received: true, queued: events.length });
-}
-
-function normalizeMetaEvents(body: any): QueueEvent[] {
-  const out: QueueEvent[] = [];
-
-  if (body.object === 'whatsapp_business_account') {
-    for (const entry of body.entry || []) {
-      for (const change of entry.changes || []) {
-        for (const msg of change.value?.messages || []) {
-          const text =
-            msg.text?.body ||
-            msg.button?.text ||
-            msg.interactive?.button_reply?.title ||
-            msg.interactive?.list_reply?.title;
-
-          if (text) {
-            out.push({
-              id: id(),
-              channel: 'whatsapp',
-              kind: 'message',
-              senderId: msg.from,
-              text,
-              externalId: msg.id,
-              raw: msg
-            });
-          }
-        }
-      }
-    }
-  }
-
-  if (body.object === 'page') {
-    for (const entry of body.entry || []) {
-      for (const m of entry.messaging || []) {
-        if (m.message && !m.message.is_echo && m.message.text) {
-          out.push({
-            id: id(),
-            channel: 'messenger',
-            kind: 'message',
-            senderId: m.sender?.id,
-            text: m.message.text,
-            externalId: m.message.mid,
-            raw: m
-          });
-        }
-
-        if (m.postback?.title) {
-          out.push({
-            id: id(),
-            channel: 'messenger',
-            kind: 'message',
-            senderId: m.sender?.id,
-            text: m.postback.title,
-            externalId: m.timestamp
-              ? `postback-${m.timestamp}`
-              : undefined,
-            raw: m
-          });
-        }
-      }
-
-      for (const change of entry.changes || []) {
-        if (
-          change.field === 'feed' &&
-          change.value?.item === 'comment' &&
-          change.value?.verb === 'add' &&
-          change.value?.message
-        ) {
-          out.push({
-            id: id(),
-            channel: 'facebook',
-            kind: 'comment',
-            senderId:
-              change.value.from?.id ||
-              `comment-${change.value.comment_id || id()}`,
-            text: change.value.message,
-            externalId: change.value.comment_id,
-            recipientId: change.value.comment_id,
-            pageId: entry.id,
-            postId: change.value.post_id || change.value.post?.id,
-            parentCommentId: change.value.parent_id || change.value.parent_comment_id,
-            commenterName: change.value.from?.name,
-            commentCreatedAt: change.value.created_time
-              ? new Date(Number(change.value.created_time) * 1000).toISOString()
-              : undefined,
-            raw: change.value
-          });
-        }
-      }
-    }
-  }
-
-  return out.filter(e => e.text && (e.kind === 'comment' || e.senderId));
 }
 
 async function processEvent(
@@ -341,12 +233,37 @@ async function processEvent(
       body: message.body || ''
     }));
 
-  const reply = await createReply(
-    env,
-    event.text,
-    history,
-    customer.display_name || undefined
-  );
+  // لا نكرر رسالة الوسائط عند إرسال عدة صور متتالية
+  if (event.media) {
+    const recent = await env.DB.prepare(
+      `SELECT id FROM messages
+       WHERE conversation_id = ? AND direction = 'outbound' AND body = ?
+         AND created_at > datetime('now', '-2 minutes')
+       LIMIT 1`
+    )
+      .bind(conversation.id, MEDIA_REPLY)
+      .first();
+
+    if (recent) {
+      if (event.externalId) {
+        await env.DB.prepare(
+          'INSERT OR IGNORE INTO processed_events(event_id) VALUES(?)'
+        )
+          .bind(event.externalId)
+          .run();
+      }
+      return;
+    }
+  }
+
+  const reply = event.media
+    ? MEDIA_REPLY
+    : await createReply(
+        env,
+        event.text,
+        history,
+        customer.display_name || undefined
+      );
 
   if (event.kind === 'comment' && event.recipientId) {
     await replyToComment(env, event.recipientId, reply);
@@ -549,6 +466,18 @@ async function handleApi(
   }
 
   if (path === '/api/auth/login' && request.method === 'POST') {
+    if (env.LOGIN_LIMITER) {
+      const key = request.headers.get('cf-connecting-ip') || 'unknown';
+      const { success } = await env.LOGIN_LIMITER.limit({ key });
+
+      if (!success) {
+        return json(
+          { error: 'محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.' },
+          429
+        );
+      }
+    }
+
     const body = await request.json() as {
       email?: string;
       password?: string;

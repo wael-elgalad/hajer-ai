@@ -2,6 +2,7 @@ export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
   EVENTS_QUEUE: Queue;
+  LOGIN_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   META_VERIFY_TOKEN?: string;
   META_APP_SECRET?: string;
   META_APP_ID?: string;

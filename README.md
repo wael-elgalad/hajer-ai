@@ -29,6 +29,7 @@ npm run dev
 npm install
 npm run db:remote
 npx wrangler queues create hajer-ai-events
+npx wrangler queues create hajer-ai-events-dlq
 npx wrangler secret put ADMIN_EMAIL
 npx wrangler secret put ADMIN_PASSWORD
 npx wrangler secret put SESSION_SECRET
